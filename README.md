@@ -31,6 +31,11 @@ node file-organizer.js scan "C:\Users\SENTINEL\Downloads"
 ```
 
 Рекурсивно аналізує звичайні файли, включно з файлами у вкладених директоріях.
+У терміналі спочатку з’являється `Discovering files…`. Поки триває обхід,
+лічильники показують кількість уже прочитаних тек і знайдених файлів.
+Коли список готовий, `Processing` показує, для скількох файлів уже зібрано
+статистику, загальну кількість і відсоток виконання.
+
 Звіт містить:
 
 - загальну кількість і сумарний розмір;
@@ -45,11 +50,12 @@ node file-organizer.js scan "C:\Users\SENTINEL\Downloads"
 Приклад скороченого звіту для двох файлів по 3 байти:
 
 ```text
-Total files: 2
-Total size: 6 B
+  Total files:     2
+  Total size:    6 B
 
-By file type:
-  .txt: 2 files, 6 B
+By file type
+  Extension   Files   Size
+  .txt            2    6 B
 ```
 
 ### duplicates
@@ -188,10 +194,23 @@ CLI-команди розбирають власні аргументи за с�
 
 | Сервіс | Події |
 |---|---|
-| Scanner | scan-start, file-found, scan-complete |
+| Scanner | scan-start, scan-discovery, file-found, scan-complete |
 | DuplicateFinder | duplicates-start, file-processed, duplicates-found |
 | Organizer | organize-start, copy-start, copy-complete, copy-error, organize-complete |
 | Cleanup | cleanup-start, file-found, cleanup-ready, file-deleted, file-skipped, cleanup-complete |
+
+### Як знайти обробник події
+
+Наприклад, пошук `EVENTS.SCAN_DISCOVERY` веде до двох місць. Після читання
+кожної теки [Scanner](lib/scanner.js) викликає `this.emit(EVENTS.SCAN_DISCOVERY, counts)`,
+де `counts` містить `directories` і `files`. У [scanReporter](lib/cli/reporters.js)
+цій події відповідає обробник `(counts) => progress.setDiscoveryCounts(counts)`.
+
+Підписку створює [withReporter](lib/cli/with-reporter.js). Перед запуском
+сканера він викликає `service.on(event, handler)`, а в блоці `finally` знімає
+підписку через `service.off(event, handler)`. Щоб побачити активні обробники
+в дебагері, поставте точку зупину на `emit` і виконайте
+`this.listeners(EVENTS.SCAN_DISCOVERY)`.
 
 Щоб додати команду, створіть клас із `run(args)`, додайте константу назви
 та запис у `command-registry.js`. За потреби вкажіть псевдоніми й доповніть
@@ -209,15 +228,3 @@ npm test
 копіювання від 10 МБ, попередній перегляд і видалення, аргументи,
 помилки доступу, посилання, події та звільнення підписок.
 Для тесту помилки доступу використовується контрольована підміна файлової операції.
-
-## Відповідність критеріям ДЗ
-
-| Критерій | Реалізація |
-|---|---|
-| scan — 10 балів | рекурсія, загальна статистика, типи, вік, топ файлів |
-| duplicates — 27 балів | SHA-256 потоками, групи, підрахунок зайвого місця |
-| organize — 27 балів | категорії, потоки від 10 МБ, конфлікти назв |
-| cleanup — 10 балів | пошук за віком, dry run, явний --confirm |
-| EventEmitter — 10 балів | чотири сервіси, події для прогресу й результатів |
-| Помилки — 6 балів | обробка помилок і ненульовий код завершення |
-| README — 10 балів | встановлення, запуск, приклади та опис команд |
